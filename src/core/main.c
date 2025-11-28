@@ -24,6 +24,13 @@
 #define INITIAL_LIVES 3
 #define INVINCIBILITY_TIME 120  // 2 secondes à 60 FPS
 
+// États du jeu
+typedef enum {
+    GAME_PLAYING,
+    GAME_PAUSED,
+    GAME_OVER
+} GameState;
+
 int main(void)
 {
     // Création de la fenêtre de jeu
@@ -133,7 +140,7 @@ int main(void)
     // Variables de gameplay
     int score = 0;
     int lives = INITIAL_LIVES;
-    bool gameOver = false;
+    GameState gameState = GAME_PLAYING;
     int invincibilityTimer = 0;
 
     // Variable pour éviter le tir en rafale (cooldown)
@@ -150,11 +157,43 @@ int main(void)
             if (event.type == sfEvtClosed)
                 sfRenderWindow_close(window);
 
-            // Touche ESC pour quitter
+            // Gestion des touches
             if (event.type == sfEvtKeyPressed)
             {
-                if (event.key.code == sfKeyEscape)
+                // Touche TAB - Mettre en pause ou reprendre
+                if (event.key.code == sfKeyTab) {
+                    if (gameState == GAME_PLAYING) {
+                        gameState = GAME_PAUSED;
+                    } else if (gameState == GAME_PAUSED) {
+                        gameState = GAME_PLAYING;
+                    }
+                }
+                
+                // Touche ESC - Quitter le jeu
+                if (event.key.code == sfKeyEscape) {
                     sfRenderWindow_close(window);
+                }
+                
+                // Touche N - Recommencer
+                if (event.key.code == sfKeyN && (gameState == GAME_PAUSED || gameState == GAME_OVER)) {
+                    // Réinitialiser le jeu
+                    score = 0;
+                    lives = INITIAL_LIVES;
+                    gameState = GAME_PLAYING;
+                    invincibilityTimer = 0;
+                    
+                    // Réinitialiser la position du joueur
+                    player->x = WINDOW_WIDTH / 2 - PLAYER_SIZE / 2;
+                    player->y = WINDOW_HEIGHT - 100;
+                    
+                    // Nettoyer les ennemis et projectiles
+                    enemy_manager_destroy(enemyManager);
+                    enemyManager = enemy_manager_create(WINDOW_WIDTH);
+                    bullet_manager_destroy(bulletManager);
+                    bulletManager = bullet_manager_create();
+                    
+                    printf("\n🔄 Nouveau jeu !\n");
+                }
                 
                 // Touche M pour activer/désactiver les sons
                 if (event.key.code == sfKeyM && audioManager)
@@ -194,7 +233,7 @@ int main(void)
         }
 
         // Gestion du tir (touche Espace)
-        if (sfKeyboard_isKeyPressed(sfKeySpace) && canShoot && !gameOver) {
+        if (sfKeyboard_isKeyPressed(sfKeySpace) && canShoot && gameState == GAME_PLAYING) {
             // Tirer depuis le centre du vaisseau
             float bulletX = player->x + PLAYER_SIZE / 2 - BULLET_WIDTH / 2;
             float bulletY = player->y;
@@ -207,8 +246,8 @@ int main(void)
             }
         }
 
-        // Appliquer le déplacement seulement si le jeu n'est pas terminé
-        if (!gameOver) {
+        // Appliquer le déplacement seulement si le jeu est en cours
+        if (gameState == GAME_PLAYING) {
             player_move(player, dx, dy);
         }
 
@@ -218,8 +257,8 @@ int main(void)
         // Mettre à jour les projectiles
         bullet_manager_update(bulletManager);
 
-        // Mettre à jour les ennemis seulement si le jeu n'est pas terminé
-        if (!gameOver) {
+        // Mettre à jour les ennemis seulement si le jeu est en cours
+        if (gameState == GAME_PLAYING) {
             enemy_manager_update(enemyManager, WINDOW_HEIGHT);
         }
 
@@ -246,7 +285,7 @@ int main(void)
         }
 
         // Augmenter la difficulté progressivement
-        if (!gameOver) {
+        if (gameState == GAME_PLAYING) {
             enemy_manager_increase_difficulty(enemyManager, score);
         }
 
@@ -256,7 +295,7 @@ int main(void)
         }
 
         // Vérifier les collisions entre le joueur et les ennemis
-        if (!gameOver && invincibilityTimer == 0) {
+        if (gameState == GAME_PLAYING && invincibilityTimer == 0) {
             if (enemy_manager_check_player_collision(enemyManager, player->x, player->y, PLAYER_SIZE)) {
                 lives--;
                 invincibilityTimer = INVINCIBILITY_TIME;
@@ -269,7 +308,7 @@ int main(void)
                 
                 // Game Over si plus de vies
                 if (lives <= 0) {
-                    gameOver = true;
+                    gameState = GAME_OVER;
                     printf("\n💀 GAME OVER ! Score final : %d\n", score);
                 }
             }
@@ -305,7 +344,7 @@ int main(void)
         particle_manager_draw(particleManager, window);
 
         // Dessiner le HUD
-        hud_draw(hud, window, gameOver);
+        hud_draw(hud, window, gameState == GAME_OVER, gameState == GAME_PAUSED);
 
         // Afficher le contenu
         sfRenderWindow_display(window);

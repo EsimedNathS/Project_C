@@ -1,0 +1,19 @@
+# Fichiers compilés
+*.o
+*.out
+build/
+shootemup
+
+# Fichiers macOS
+.DS_Store
+
+# Fichiers d'éditeur
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Fichiers temporaires
+*.tmp
+*.log

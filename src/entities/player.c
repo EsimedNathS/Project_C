@@ -24,36 +24,28 @@ Player* player_create(float startX, float startY)
     player->x = startX;
     player->y = startY;
     player->speed = PLAYER_SPEED;
+    player->baseSpeed = PLAYER_SPEED;
+    player->hasShield = false;
+    player->speedLevel = 1;
+    player->fireRateLevel = 1;
 
-    // Création de la forme du vaisseau (triangle pointant vers le haut)
-    player->shape = sfConvexShape_create();
-    sfConvexShape_setPointCount(player->shape, 3);
+    // Charger les textures du vaisseau
+    player->texture = sfTexture_createFromFile("assets/icons/player_ship.png", NULL);
+    player->shieldTexture = sfTexture_createFromFile("assets/icons/player_ship_shield.png", NULL);
+    
+    if (!player->texture || !player->shieldTexture) {
+        printf("Avertissement : Impossible de charger les textures du vaisseau\n");
+    }
 
-    // Définir les 3 points du triangle
-    // Point 1 : Avant du vaisseau (pointe)
-    sfVector2f point1 = {PLAYER_SIZE / 2, 0};
-    sfConvexShape_setPoint(player->shape, 0, point1);
-
-    // Point 2 : Arrière gauche
-    sfVector2f point2 = {0, PLAYER_SIZE};
-    sfConvexShape_setPoint(player->shape, 1, point2);
-
-    // Point 3 : Arrière droit
-    sfVector2f point3 = {PLAYER_SIZE, PLAYER_SIZE};
-    sfConvexShape_setPoint(player->shape, 2, point3);
-
-    // Couleur du vaisseau (cyan/bleu électrique)
-    sfColor playerColor = {50, 200, 255, 255};
-    sfConvexShape_setFillColor(player->shape, playerColor);
-
-    // Contour lumineux
-    sfConvexShape_setOutlineThickness(player->shape, 2.5f);
-    sfColor outlineColor = {100, 255, 255, 255};
-    sfConvexShape_setOutlineColor(player->shape, outlineColor);
+    // Créer le sprite
+    player->sprite = sfSprite_create();
+    if (player->texture) {
+        sfSprite_setTexture(player->sprite, player->texture, sfTrue);
+    }
 
     // Positionner le vaisseau
     sfVector2f position = {player->x, player->y};
-    sfConvexShape_setPosition(player->shape, position);
+    sfSprite_setPosition(player->sprite, position);
 
     printf("Joueur créé à la position (%.0f, %.0f)\n", startX, startY);
 
@@ -66,8 +58,14 @@ Player* player_create(float startX, float startY)
 void player_destroy(Player* player)
 {
     if (player) {
-        if (player->shape) {
-            sfConvexShape_destroy(player->shape);
+        if (player->sprite) {
+            sfSprite_destroy(player->sprite);
+        }
+        if (player->texture) {
+            sfTexture_destroy(player->texture);
+        }
+        if (player->shieldTexture) {
+            sfTexture_destroy(player->shieldTexture);
         }
         free(player);
         printf("Joueur détruit\n");
@@ -98,21 +96,21 @@ void player_update(Player* player, float windowWidth, float windowHeight)
     if (player->x < 0) {
         player->x = 0;
     }
-    if (player->x + PLAYER_SIZE > windowWidth) {
-        player->x = windowWidth - PLAYER_SIZE;
+    if (player->x + 40 > windowWidth) {  // Largeur du sprite
+        player->x = windowWidth - 40;
     }
 
     // Empêcher le joueur de sortir de l'écran (haut/bas)
     if (player->y < 0) {
         player->y = 0;
     }
-    if (player->y + PLAYER_SIZE > windowHeight) {
-        player->y = windowHeight - PLAYER_SIZE;
+    if (player->y + 32 > windowHeight) {  // Hauteur du sprite
+        player->y = windowHeight - 32;
     }
 
     // Mettre à jour la position graphique
     sfVector2f position = {player->x, player->y};
-    sfConvexShape_setPosition(player->shape, position);
+    sfSprite_setPosition(player->sprite, position);
 }
 
 /*
@@ -122,7 +120,7 @@ void player_draw(Player* player, sfRenderWindow* window)
 {
     if (!player || !window) return;
     
-    sfRenderWindow_drawConvexShape(window, player->shape, NULL);
+    sfRenderWindow_drawSprite(window, player->sprite, NULL);
 }
 
 /*
@@ -139,4 +137,93 @@ float player_get_x(Player* player)
 float player_get_y(Player* player)
 {
     return player ? player->y : 0;
+}
+
+/*
+ * Applique un boost de vitesse
+ */
+void player_apply_speed_boost(Player* player, bool enable)
+{
+    if (!player) return;
+    
+    if (enable) {
+        player->speed = player->baseSpeed * 1.5f;
+    } else {
+        player->speed = player->baseSpeed;
+    }
+}
+
+/*
+ * Active/désactive le bouclier
+ */
+void player_set_shield(Player* player, bool enable)
+{
+    if (!player) return;
+    player->hasShield = enable;
+    
+    // Changer la texture selon l'état du shield
+    if (enable) {
+        if (player->shieldTexture) {
+            sfSprite_setTexture(player->sprite, player->shieldTexture, sfTrue);
+        }
+    } else {
+        if (player->texture) {
+            sfSprite_setTexture(player->sprite, player->texture, sfTrue);
+        }
+    }
+}
+
+/*
+ * Vérifie si le joueur a un bouclier actif
+ */
+bool player_has_shield(Player* player)
+{
+    return player ? player->hasShield : false;
+}
+
+/*
+ * Améliore la vitesse de manière permanente
+ */
+void player_upgrade_speed(Player* player)
+{
+    if (!player) return;
+    
+    player->speedLevel++;
+    player->speed = player->baseSpeed * (1.0f + (player->speedLevel - 1) * 0.3f);
+    printf("⚡ Vitesse améliorée ! Niveau %d (x%.1f)\n", player->speedLevel, player->speed / player->baseSpeed);
+}
+
+/*
+ * Améliore la cadence de tir de manière permanente
+ */
+void player_upgrade_fire_rate(Player* player)
+{
+    if (!player) return;
+    
+    player->fireRateLevel++;
+    printf("🔥 Cadence de tir améliorée ! Niveau %d\n", player->fireRateLevel);
+}
+
+/*
+ * Récupère le niveau de vitesse
+ */
+int player_get_speed_level(Player* player)
+{
+    return player ? player->speedLevel : 1;
+}
+
+/*
+ * Récupère le niveau de cadence de tir
+ */
+int player_get_fire_rate_level(Player* player)
+{
+    return player ? player->fireRateLevel : 1;
+}
+
+/*
+ * Récupère la vitesse actuelle du joueur
+ */
+float player_get_speed(Player* player)
+{
+    return player ? player->speed : PLAYER_SPEED;
 }

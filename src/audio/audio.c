@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <string.h>
 
 /*
  * Joue un son en utilisant afplay (utilitaire macOS)
@@ -43,6 +46,8 @@ AudioManager* audio_manager_create(void)
     }
     
     manager->enabled = true;
+    manager->musicPid = -1;  // Pas de musique en cours au démarrage
+    manager->flagFile[0] = '\0';  // Pas de fichier flag au démarrage
     
     // Les chemins sont maintenant de simples chaînes
     manager->shootBuffer = NULL;
@@ -62,6 +67,9 @@ AudioManager* audio_manager_create(void)
 void audio_manager_destroy(AudioManager* manager)
 {
     if (manager) {
+        // Arrêter la musique si elle est en cours
+        audio_manager_stop_boss_music(manager);
+        
         free(manager);
         printf("Gestionnaire audio détruit\n");
     }
@@ -106,4 +114,74 @@ void audio_manager_set_enabled(AudioManager* manager, bool enabled)
         manager->enabled = enabled;
         printf("Sons %s\n", enabled ? "activés" : "désactivés");
     }
+}
+
+/*
+ * Lance la musique de boss en boucle
+ */
+void audio_manager_play_boss_music(AudioManager* manager)
+{
+    if (!manager || !manager->enabled) {
+        return;
+    }
+    
+    // Arrêter la musique précédente si elle existe
+    audio_manager_stop_boss_music(manager);
+    
+    // Fork pour jouer la musique en arrière-plan avec boucle
+    pid_t pid = fork();
+    
+    if (pid == 0) {
+        // Processus enfant : jouer la musique en boucle
+        freopen("/dev/null", "w", stdout);
+        freopen("/dev/null", "w", stderr);
+        
+        // Créer un nouveau groupe de processus pour pouvoir tuer tous les enfants
+        setpgid(0, 0);
+        
+        // Lancer le script qui gère la boucle avec fichier flag
+        execlp("sh", "sh", "-c", "assets/music/play_boss_music.sh", NULL);
+        
+        // Si execlp échoue
+        exit(1);
+    } else if (pid > 0) {
+        // Processus parent : construire le chemin du fichier flag
+        snprintf(manager->flagFile, sizeof(manager->flagFile), "/tmp/boss_music_%d.flag", pid);
+        manager->musicPid = pid;
+        printf("🎵 Musique de boss lancée (PID: %d, Flag: %s)\n", pid, manager->flagFile);
+    }
+}
+
+/*
+ * Arrête la musique de boss
+ */
+void audio_manager_stop_boss_music(AudioManager* manager)
+{
+    if (!manager || manager->musicPid <= 0) {
+        return;
+    }
+    
+    printf("🎵 Arrêt de la musique de boss (PID: %d)...\n", manager->musicPid);
+    
+    // Supprimer le fichier flag pour signaler au script de s'arrêter
+    if (manager->flagFile[0] != '\0') {
+        unlink(manager->flagFile);
+        printf("🎵 Fichier flag supprimé: %s\n", manager->flagFile);
+    }
+    
+    // Attendre un peu que le script détecte la suppression du flag
+    usleep(100000);  // 100ms
+    
+    // Tuer le groupe de processus pour être certain
+    killpg(getpgid(manager->musicPid), SIGKILL);
+    
+    // Forcer l'arrêt de tous les afplay restants
+    system("killall -9 afplay 2>/dev/null");
+    
+    // Nettoyer le processus zombie
+    waitpid(manager->musicPid, NULL, WNOHANG);
+    
+    printf("🎵 Musique de boss arrêtée\n");
+    manager->musicPid = -1;
+    manager->flagFile[0] = '\0';
 }

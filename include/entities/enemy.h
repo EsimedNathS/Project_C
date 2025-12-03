@@ -23,7 +23,8 @@ typedef struct {
     float y;               // Position Y
     float speed;           // Vitesse de descente
     bool active;           // L'ennemi est-il actif ?
-    int health;            // Points de vie (pour l'instant 1)
+    int health;            // Points de vie
+    int maxHealth;         // HP max (pour affichage)
 } Enemy;
 
 // Structure pour gérer tous les ennemis
@@ -47,8 +48,11 @@ void enemy_manager_destroy(EnemyManager* manager);
 void enemy_manager_update(EnemyManager* manager, float windowHeight);
 void enemy_manager_draw(EnemyManager* manager, sfRenderWindow* window);
 void enemy_manager_spawn(EnemyManager* manager);
+void enemy_manager_spawn_with_health(EnemyManager* manager, int health);
+void enemy_manager_spawn_based_on_score(EnemyManager* manager, int score);
 int enemy_manager_check_collisions(EnemyManager* manager, BulletManager* bullets, ExplosionPosition* explosions, int maxExplosions);
 bool enemy_manager_check_player_collision(EnemyManager* manager, float playerX, float playerY, float playerSize);
 void enemy_manager_increase_difficulty(EnemyManager* manager, int score);
+void enemy_manager_clear_all(EnemyManager* manager);
 
 #endif // ENEMY_H

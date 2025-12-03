@@ -8,6 +8,7 @@
 
 #include <SFML/Graphics.h>
 #include <stdbool.h>
+#include "entities/powerup.h"
 
 // Structure pour le HUD
 typedef struct {
@@ -42,5 +43,7 @@ void hud_destroy(HUD* hud);
 void hud_update(HUD* hud, int score, int lives);
 void hud_update_audio_status(HUD* hud, bool audioEnabled);
 void hud_draw(HUD* hud, sfRenderWindow* window, bool gameOver, bool paused);
+void hud_draw_active_powerups(HUD* hud, sfRenderWindow* window, PowerUpManager* powerupManager, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown);
+void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int playTimeSeconds, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown);
 
 #endif // HUD_H

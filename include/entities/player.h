@@ -15,10 +15,16 @@
 
 // Structure représentant le joueur
 typedef struct {
-    sfConvexShape* shape;  // Forme graphique (triangle)
-    float x;               // Position X
-    float y;               // Position Y
-    float speed;           // Vitesse de déplacement
+    sfSprite* sprite;       // Sprite du vaisseau
+    sfTexture* texture;     // Texture normale
+    sfTexture* shieldTexture; // Texture avec shield
+    float x;                // Position X
+    float y;                // Position Y
+    float speed;            // Vitesse de déplacement
+    float baseSpeed;        // Vitesse de base (pour reset)
+    bool hasShield;         // Shield actif
+    int speedLevel;         // Niveau d'amélioration vitesse (permanent)
+    int fireRateLevel;      // Niveau d'amélioration cadence tir (permanent)
 } Player;
 
 // Fonctions de gestion du joueur
@@ -29,5 +35,13 @@ void player_draw(Player* player, sfRenderWindow* window);
 void player_move(Player* player, float dx, float dy);
 float player_get_x(Player* player);
 float player_get_y(Player* player);
+void player_apply_speed_boost(Player* player, bool enable);
+void player_set_shield(Player* player, bool enable);
+bool player_has_shield(Player* player);
+void player_upgrade_speed(Player* player);
+void player_upgrade_fire_rate(Player* player);
+int player_get_speed_level(Player* player);
+int player_get_fire_rate_level(Player* player);
+float player_get_speed(Player* player);
 
 #endif // PLAYER_H

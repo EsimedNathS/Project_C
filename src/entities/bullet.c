@@ -91,6 +91,24 @@ void bullet_manager_shoot(BulletManager* manager, float x, float y)
 }
 
 /*
+ * Tire trois projectiles (gauche, centre, droite)
+ * Paramètres : position de départ (x, y)
+ */
+void bullet_manager_shoot_triple(BulletManager* manager, float x, float y)
+{
+    if (!manager) return;
+
+    // Tirer au centre
+    bullet_manager_shoot(manager, x, y);
+    
+    // Tirer à gauche
+    bullet_manager_shoot(manager, x - 15, y);
+    
+    // Tirer à droite
+    bullet_manager_shoot(manager, x + 15, y);
+}
+
+/*
  * Met à jour tous les projectiles actifs
  */
 void bullet_manager_update(BulletManager* manager)

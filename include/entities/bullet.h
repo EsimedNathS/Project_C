@@ -34,6 +34,7 @@ typedef struct {
 BulletManager* bullet_manager_create(void);
 void bullet_manager_destroy(BulletManager* manager);
 void bullet_manager_shoot(BulletManager* manager, float x, float y);
+void bullet_manager_shoot_triple(BulletManager* manager, float x, float y);
 void bullet_manager_update(BulletManager* manager);
 void bullet_manager_draw(BulletManager* manager, sfRenderWindow* window);
 

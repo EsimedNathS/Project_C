@@ -266,3 +266,200 @@ void hud_draw(HUD* hud, sfRenderWindow* window, bool gameOver, bool paused)
         sfRenderWindow_drawText(window, hud->gameOverText, NULL);
     }
 }
+
+/*
+ * Dessine les power-ups actifs et les upgrades permanents
+ */
+void hud_draw_active_powerups(HUD* hud, sfRenderWindow* window, PowerUpManager* powerupManager, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown)
+{
+    if (!hud || !window || !powerupManager) return;
+
+    float startY = 70;
+    int displayCount = 0;
+
+    // Afficher les upgrades permanents SPEED et FIRE_RATE avec stats détaillées
+    if (speedLevel >= 1) {  // Afficher dès le niveau 1 (toujours)
+        sfText* speedText = sfText_create();
+        sfText_setFont(speedText, hud->font);
+        sfText_setCharacterSize(speedText, 18);
+        sfColor speedColor = {100, 255, 100, 255};
+        sfText_setFillColor(speedText, speedColor);
+        
+        char speedStr[64];
+        snprintf(speedStr, sizeof(speedStr), "SPEED Lv.%d (%.1f)", speedLevel, currentSpeed);
+        sfText_setString(speedText, speedStr);
+        
+        sfVector2f pos = {10, startY + displayCount * 25};
+        sfText_setPosition(speedText, pos);
+        
+        sfRenderWindow_drawText(window, speedText, NULL);
+        sfText_destroy(speedText);
+        
+        displayCount++;
+    }
+    
+    if (fireRateLevel >= 1) {  // Afficher dès le niveau 1 (toujours)
+        sfText* fireText = sfText_create();
+        sfText_setFont(fireText, hud->font);
+        sfText_setCharacterSize(fireText, 18);
+        sfColor fireColor = {255, 200, 100, 255};
+        sfText_setFillColor(fireText, fireColor);
+        
+        char fireStr[64];
+        int currentCooldown = baseShootCooldown / fireRateLevel;
+        if (currentCooldown < 3) currentCooldown = 3;
+        float shotsPerSecond = 60.0f / currentCooldown;
+        snprintf(fireStr, sizeof(fireStr), "FIRE RATE Lv.%d (%.1f/s)", fireRateLevel, shotsPerSecond);
+        sfText_setString(fireText, fireStr);
+        
+        sfVector2f pos = {10, startY + displayCount * 25};
+        sfText_setPosition(fireText, pos);
+        
+        sfRenderWindow_drawText(window, fireText, NULL);
+        sfText_destroy(fireText);
+        
+        displayCount++;
+    }
+
+    // Afficher les power-ups temporaires (TRIPLE_SHOT et SHIELD uniquement)
+    const char* powerupNames[] = {"", "", "TRIPLE SHOT", "SHIELD"};
+    const sfColor powerupColors[] = {
+        {0, 0, 0, 0},              // SPEED (ignoré)
+        {0, 0, 0, 0},              // FIRE_RATE (ignoré)
+        {255, 100, 255, 255},      // TRIPLE_SHOT - Magenta
+        {100, 200, 255, 255}       // SHIELD - Bleu
+    };
+
+    for (int i = 2; i < POWERUP_COUNT; i++) {  // Commencer à 2 pour ignorer SPEED et FIRE_RATE
+        if (powerup_manager_is_active(powerupManager, (PowerUpType)i)) {
+            sfText* powerupText = sfText_create();
+            sfText_setFont(powerupText, hud->font);
+            sfText_setCharacterSize(powerupText, 18);
+            sfText_setFillColor(powerupText, powerupColors[i]);
+            
+            char powerupStr[64];
+            int timeLeft = powerupManager->activePowerups[i] / 60;
+            snprintf(powerupStr, sizeof(powerupStr), "%s (%ds)", powerupNames[i], timeLeft);
+            sfText_setString(powerupText, powerupStr);
+            
+            sfVector2f pos = {10, startY + displayCount * 25};
+            sfText_setPosition(powerupText, pos);
+            
+            sfRenderWindow_drawText(window, powerupText, NULL);
+            sfText_destroy(powerupText);
+            
+            displayCount++;
+        }
+    }
+}
+
+/*
+ * Dessine un écran Game Over style arcade avec toutes les statistiques
+ */
+void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int playTimeSeconds, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown)
+{
+    if (!hud || !window) return;
+
+    // Fond semi-transparent
+    sfRectangleShape* background = sfRectangleShape_create();
+    sfVector2f bgSize = {800, 600};
+    sfRectangleShape_setSize(background, bgSize);
+    sfColor bgColor = {0, 0, 0, 220};
+    sfRectangleShape_setFillColor(background, bgColor);
+    sfRenderWindow_drawRectangleShape(window, background, NULL);
+    sfRectangleShape_destroy(background);
+
+    // Bordure du tableau de scores style arcade
+    sfRectangleShape* border = sfRectangleShape_create();
+    sfVector2f borderSize = {600, 450};
+    sfRectangleShape_setSize(border, borderSize);
+    sfVector2f borderPos = {100, 75};
+    sfRectangleShape_setPosition(border, borderPos);
+    sfColor borderColor = {255, 200, 0, 255}; // Jaune doré
+    sfRectangleShape_setOutlineColor(border, borderColor);
+    sfRectangleShape_setOutlineThickness(border, 4);
+    sfColor borderFill = {20, 20, 40, 255};
+    sfRectangleShape_setFillColor(border, borderFill);
+    sfRenderWindow_drawRectangleShape(window, border, NULL);
+    sfRectangleShape_destroy(border);
+
+    // Titre "GAME OVER" style arcade
+    sfText* titleText = sfText_create();
+    sfText_setFont(titleText, hud->font);
+    sfText_setString(titleText, "GAME OVER");
+    sfText_setCharacterSize(titleText, 60);
+    sfColor titleColor = {255, 50, 50, 255}; // Rouge vif
+    sfText_setFillColor(titleText, titleColor);
+    sfText_setOutlineColor(titleText, sfBlack);
+    sfText_setOutlineThickness(titleText, 3);
+    
+    // Centrer le titre
+    sfFloatRect titleBounds = sfText_getLocalBounds(titleText);
+    sfVector2f titleOrigin = {titleBounds.width / 2, 0};
+    sfText_setOrigin(titleText, titleOrigin);
+    sfVector2f titlePos = {400, 100};
+    sfText_setPosition(titleText, titlePos);
+    sfRenderWindow_drawText(window, titleText, NULL);
+    sfText_destroy(titleText);
+
+    // Ligne de séparation
+    sfRectangleShape* separator = sfRectangleShape_create();
+    sfVector2f sepSize = {500, 2};
+    sfRectangleShape_setSize(separator, sepSize);
+    sfVector2f sepPos = {150, 180};
+    sfRectangleShape_setPosition(separator, sepPos);
+    sfRectangleShape_setFillColor(separator, borderColor);
+    sfRenderWindow_drawRectangleShape(window, separator, NULL);
+    sfRectangleShape_destroy(separator);
+
+    // Calculer les statistiques
+    int minutes = playTimeSeconds / 60;
+    int seconds = playTimeSeconds % 60;
+    float fireRate = 60.0f / (baseShootCooldown / (1.0f + (fireRateLevel - 1) * 0.4f));
+
+    // Tableau des scores avec toutes les stats
+    char statsLines[6][100];
+    snprintf(statsLines[0], sizeof(statsLines[0]), "SCORE FINAL");
+    snprintf(statsLines[1], sizeof(statsLines[1]), "%d POINTS", score);
+    snprintf(statsLines[2], sizeof(statsLines[2]), "TEMPS DE JEU : %02d:%02d", minutes, seconds);
+    snprintf(statsLines[3], sizeof(statsLines[3]), "VITESSE : Niveau %d (%.1f)", speedLevel, currentSpeed);
+    snprintf(statsLines[4], sizeof(statsLines[4]), "CADENCE DE TIR : Niveau %d (%.1f/s)", fireRateLevel, fireRate);
+    snprintf(statsLines[5], sizeof(statsLines[5]), "Appuyez sur N pour rejouer");
+
+    // Couleurs pour chaque ligne
+    sfColor lineColors[] = {
+        {255, 255, 100, 255},  // Jaune pour "SCORE FINAL"
+        {100, 255, 100, 255},  // Vert pour le score
+        {150, 200, 255, 255},  // Bleu clair pour le temps
+        {255, 150, 100, 255},  // Orange pour la vitesse
+        {255, 200, 100, 255},  // Orange clair pour le tir
+        {200, 200, 200, 255}   // Gris clair pour l'instruction
+    };
+
+    int sizes[] = {32, 48, 26, 26, 26, 22};
+    float yPositions[] = {210, 250, 320, 360, 400, 470};
+
+    // Afficher toutes les lignes
+    for (int i = 0; i < 6; i++) {
+        sfText* lineText = sfText_create();
+        sfText_setFont(lineText, hud->font);
+        sfText_setString(lineText, statsLines[i]);
+        sfText_setCharacterSize(lineText, sizes[i]);
+        sfText_setFillColor(lineText, lineColors[i]);
+        
+        if (i == 1) { // Score en gros avec ombre
+            sfText_setOutlineColor(lineText, sfBlack);
+            sfText_setOutlineThickness(lineText, 2);
+        }
+        
+        // Centrer chaque ligne
+        sfFloatRect bounds = sfText_getLocalBounds(lineText);
+        sfVector2f origin = {bounds.width / 2, 0};
+        sfText_setOrigin(lineText, origin);
+        sfVector2f pos = {400, yPositions[i]};
+        sfText_setPosition(lineText, pos);
+        
+        sfRenderWindow_drawText(window, lineText, NULL);
+        sfText_destroy(lineText);
+    }
+}

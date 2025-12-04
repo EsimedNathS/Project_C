@@ -57,7 +57,6 @@ AudioManager* audio_manager_create(void)
     manager->explosionSound = NULL;
     manager->hitSound = NULL;
     
-    printf("Gestionnaire audio créé (utilise afplay macOS)\n");
     return manager;
 }
 
@@ -71,7 +70,6 @@ void audio_manager_destroy(AudioManager* manager)
         audio_manager_stop_boss_music(manager);
         
         free(manager);
-        printf("Gestionnaire audio détruit\n");
     }
 }
 
@@ -112,14 +110,13 @@ void audio_manager_set_enabled(AudioManager* manager, bool enabled)
 {
     if (manager) {
         manager->enabled = enabled;
-        printf("Sons %s\n", enabled ? "activés" : "désactivés");
     }
 }
 
 /*
  * Lance la musique de boss en boucle
  */
-void audio_manager_play_boss_music(AudioManager* manager)
+void audio_manager_play_boss_music(AudioManager* manager, int bossType)
 {
     if (!manager || !manager->enabled) {
         return;
@@ -127,6 +124,16 @@ void audio_manager_play_boss_music(AudioManager* manager)
     
     // Arrêter la musique précédente si elle existe
     audio_manager_stop_boss_music(manager);
+    
+    // Choisir le script selon le type de boss
+    const char* musicScript;
+    if (bossType == 1) {  // BOSS_TYPE_PAIN
+        musicScript = "assets/music/play_pain_music.sh";
+    } else if (bossType == 2) {  // BOSS_TYPE_ADMIRALS
+        musicScript = "assets/music/play_admirals_music.sh";
+    } else {  // BOSS_TYPE_CELL ou défaut
+        musicScript = "assets/music/play_boss_music.sh";
+    }
     
     // Fork pour jouer la musique en arrière-plan avec boucle
     pid_t pid = fork();
@@ -140,7 +147,7 @@ void audio_manager_play_boss_music(AudioManager* manager)
         setpgid(0, 0);
         
         // Lancer le script qui gère la boucle avec fichier flag
-        execlp("sh", "sh", "-c", "assets/music/play_boss_music.sh", NULL);
+        execlp("sh", "sh", "-c", musicScript, NULL);
         
         // Si execlp échoue
         exit(1);
@@ -148,7 +155,7 @@ void audio_manager_play_boss_music(AudioManager* manager)
         // Processus parent : construire le chemin du fichier flag
         snprintf(manager->flagFile, sizeof(manager->flagFile), "/tmp/boss_music_%d.flag", pid);
         manager->musicPid = pid;
-        printf("🎵 Musique de boss lancée (PID: %d, Flag: %s)\n", pid, manager->flagFile);
+        printf("🎵 Musique de boss lancée (PID: %d, Flag: %s, Type: %d)\n", pid, manager->flagFile, bossType);
     }
 }
 

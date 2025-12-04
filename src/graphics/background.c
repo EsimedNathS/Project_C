@@ -47,7 +47,6 @@ Background* background_create(float windowWidth, float windowHeight)
         sfCircleShape_setPosition(bg->stars[i].shape, position);
     }
 
-    printf("Arrière-plan créé avec %d étoiles\n", NUM_STARS);
     return bg;
 }
 
@@ -63,7 +62,6 @@ void background_destroy(Background* bg)
             }
         }
         free(bg);
-        printf("Arrière-plan détruit\n");
     }
 }
 

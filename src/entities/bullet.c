@@ -41,7 +41,6 @@ BulletManager* bullet_manager_create(void)
         manager->bullets[i].speed = BULLET_SPEED;
     }
 
-    printf("Gestionnaire de projectiles créé (max: %d)\n", MAX_BULLETS);
     return manager;
 }
 
@@ -57,7 +56,6 @@ void bullet_manager_destroy(BulletManager* manager)
             }
         }
         free(manager);
-        printf("Gestionnaire de projectiles détruit\n");
     }
 }
 

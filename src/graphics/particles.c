@@ -30,7 +30,6 @@ ParticleManager* particle_manager_create(void)
         manager->particles[i].active = false;
     }
 
-    printf("Gestionnaire de particules créé (max: %d)\n", MAX_PARTICLES);
     return manager;
 }
 
@@ -46,7 +45,6 @@ void particle_manager_destroy(ParticleManager* manager)
             }
         }
         free(manager);
-        printf("Gestionnaire de particules détruit\n");
     }
 }
 

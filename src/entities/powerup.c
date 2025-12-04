@@ -58,7 +58,6 @@ PowerUpManager* powerup_manager_create(void)
         manager->activePowerups[i] = 0;
     }
 
-    printf("Gestionnaire de power-ups créé\n");
     return manager;
 }
 
@@ -79,7 +78,6 @@ void powerup_manager_destroy(PowerUpManager* manager)
             }
         }
         free(manager);
-        printf("Gestionnaire de power-ups détruit\n");
     }
 }
 
@@ -110,7 +108,6 @@ void powerup_manager_spawn(PowerUpManager* manager, float x, float y)
             sfVector2f pos = {x, y};
             sfSprite_setPosition(manager->powerups[i].sprite, pos);
             
-            printf("Power-up spawné : type %d à (%.0f, %.0f)\n", manager->powerups[i].type, x, y);
             break;
         }
     }
@@ -173,7 +170,6 @@ bool powerup_manager_check_collision(PowerUpManager* manager, float playerX, flo
                 // Activer le power-up
                 manager->activePowerups[*collectedType] = POWERUP_DURATION;
                 
-                printf("Power-up collecté : type %d\n", *collectedType);
                 return true;
             }
         }
@@ -193,7 +189,6 @@ void powerup_manager_update_timers(PowerUpManager* manager)
         if (manager->activePowerups[i] > 0) {
             manager->activePowerups[i]--;
             if (manager->activePowerups[i] == 0) {
-                printf("Power-up %d expiré\n", i);
             }
         }
     }

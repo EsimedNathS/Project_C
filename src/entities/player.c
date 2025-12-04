@@ -47,7 +47,6 @@ Player* player_create(float startX, float startY)
     sfVector2f position = {player->x, player->y};
     sfSprite_setPosition(player->sprite, position);
 
-    printf("Joueur créé à la position (%.0f, %.0f)\n", startX, startY);
 
     return player;
 }
@@ -68,7 +67,6 @@ void player_destroy(Player* player)
             sfTexture_destroy(player->shieldTexture);
         }
         free(player);
-        printf("Joueur détruit\n");
     }
 }
 
@@ -189,8 +187,7 @@ void player_upgrade_speed(Player* player)
     if (!player) return;
     
     player->speedLevel++;
-    player->speed = player->baseSpeed * (1.0f + (player->speedLevel - 1) * 0.3f);
-    printf("⚡ Vitesse améliorée ! Niveau %d (x%.1f)\n", player->speedLevel, player->speed / player->baseSpeed);
+    player->speed = player->baseSpeed * (1.0f + (player->speedLevel - 1) * 0.15f);  // Réduit de 0.3 à 0.15
 }
 
 /*
@@ -201,7 +198,6 @@ void player_upgrade_fire_rate(Player* player)
     if (!player) return;
     
     player->fireRateLevel++;
-    printf("🔥 Cadence de tir améliorée ! Niveau %d\n", player->fireRateLevel);
 }
 
 /*

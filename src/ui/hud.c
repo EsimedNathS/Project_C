@@ -99,7 +99,7 @@ HUD* hud_create(void)
     sfText_setCharacterSize(hud->pauseMenuText, 32);
     sfColor pauseColor = {255, 255, 255, 255};  // Blanc
     sfText_setFillColor(hud->pauseMenuText, pauseColor);
-    sfText_setString(hud->pauseMenuText, "    P A U S E\n\n\n  TAB - Reprendre\n\n  N - Recommencer\n\n  ESC - Quitter");
+    sfText_setString(hud->pauseMenuText, "    P A U S E\n\n\n  TAB - Reprendre\n\n  N - Recommencer\n\n  M - Menu principal\n\n  ESC - Quitter");
     
     // Centrer le texte pause
     sfFloatRect pauseBounds = sfText_getLocalBounds(hud->pauseMenuText);
@@ -130,7 +130,6 @@ HUD* hud_create(void)
     hud->currentLives = 3;
     hud->audioEnabled = true;
 
-    printf("HUD créé avec succès\n");
     return hud;
 }
 
@@ -159,7 +158,6 @@ void hud_destroy(HUD* hud)
         
         if (hud->font) sfFont_destroy(hud->font);
         free(hud);
-        printf("HUD détruit\n");
     }
 }
 
@@ -207,12 +205,14 @@ void hud_update_audio_status(HUD* hud, bool audioEnabled)
 /*
  * Dessine le HUD
  */
-void hud_draw(HUD* hud, sfRenderWindow* window, bool gameOver, bool paused)
+void hud_draw(HUD* hud, sfRenderWindow* window, bool gameOver, bool paused, bool showScore)
 {
     if (!hud || !window) return;
 
-    // Toujours afficher le score
-    sfRenderWindow_drawText(window, hud->scoreText, NULL);
+    // Afficher le score seulement si demandé (pas en mode entraînement)
+    if (showScore) {
+        sfRenderWindow_drawText(window, hud->scoreText, NULL);
+    }
     
     // Afficher le texte des vies
     sfRenderWindow_drawText(window, hud->livesText, NULL);
@@ -356,7 +356,7 @@ void hud_draw_active_powerups(HUD* hud, sfRenderWindow* window, PowerUpManager* 
 /*
  * Dessine un écran Game Over style arcade avec toutes les statistiques
  */
-void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int playTimeSeconds, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown)
+void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int playTimeSeconds, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown, GameMode gameMode)
 {
     if (!hud || !window) return;
 
@@ -419,20 +419,34 @@ void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int 
 
     // Tableau des scores avec toutes les stats
     char statsLines[6][100];
-    snprintf(statsLines[0], sizeof(statsLines[0]), "SCORE FINAL");
-    snprintf(statsLines[1], sizeof(statsLines[1]), "%d POINTS", score);
-    snprintf(statsLines[2], sizeof(statsLines[2]), "TEMPS DE JEU : %02d:%02d", minutes, seconds);
-    snprintf(statsLines[3], sizeof(statsLines[3]), "VITESSE : Niveau %d (%.1f)", speedLevel, currentSpeed);
-    snprintf(statsLines[4], sizeof(statsLines[4]), "CADENCE DE TIR : Niveau %d (%.1f/s)", fireRateLevel, fireRate);
-    snprintf(statsLines[5], sizeof(statsLines[5]), "Appuyez sur N pour rejouer");
+    int numLines;
+    
+    if (gameMode == GAME_MODE_BOSS_TRAINING) {
+        // Mode entraînement : pas de score
+        snprintf(statsLines[0], sizeof(statsLines[0]), "ENTRAINEMENT TERMINE");
+        snprintf(statsLines[1], sizeof(statsLines[1]), "TEMPS : %02d:%02d", minutes, seconds);
+        snprintf(statsLines[2], sizeof(statsLines[2]), "VITESSE : Niveau %d (%.1f)", speedLevel, currentSpeed);
+        snprintf(statsLines[3], sizeof(statsLines[3]), "CADENCE : Niveau %d (%.1f/s)", fireRateLevel, fireRate);
+        snprintf(statsLines[4], sizeof(statsLines[4]), "N = Rejouer    M = Menu");
+        numLines = 5;
+    } else {
+        // Mode classique/boss rush : avec score
+        snprintf(statsLines[0], sizeof(statsLines[0]), "SCORE FINAL");
+        snprintf(statsLines[1], sizeof(statsLines[1]), "%d POINTS", score);
+        snprintf(statsLines[2], sizeof(statsLines[2]), "TEMPS DE JEU : %02d:%02d", minutes, seconds);
+        snprintf(statsLines[3], sizeof(statsLines[3]), "VITESSE : Niveau %d (%.1f)", speedLevel, currentSpeed);
+        snprintf(statsLines[4], sizeof(statsLines[4]), "CADENCE DE TIR : Niveau %d (%.1f/s)", fireRateLevel, fireRate);
+        snprintf(statsLines[5], sizeof(statsLines[5]), "N = Rejouer    M = Menu");
+        numLines = 6;
+    }
 
     // Couleurs pour chaque ligne
     sfColor lineColors[] = {
-        {255, 255, 100, 255},  // Jaune pour "SCORE FINAL"
-        {100, 255, 100, 255},  // Vert pour le score
-        {150, 200, 255, 255},  // Bleu clair pour le temps
-        {255, 150, 100, 255},  // Orange pour la vitesse
-        {255, 200, 100, 255},  // Orange clair pour le tir
+        {255, 255, 100, 255},  // Jaune pour le titre
+        {100, 255, 100, 255},  // Vert pour le score/temps
+        {150, 200, 255, 255},  // Bleu clair pour le temps/vitesse
+        {255, 150, 100, 255},  // Orange pour la vitesse/cadence
+        {255, 200, 100, 255},  // Orange clair pour le tir/instruction
         {200, 200, 200, 255}   // Gris clair pour l'instruction
     };
 
@@ -440,14 +454,14 @@ void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int 
     float yPositions[] = {210, 250, 320, 360, 400, 470};
 
     // Afficher toutes les lignes
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < numLines; i++) {
         sfText* lineText = sfText_create();
         sfText_setFont(lineText, hud->font);
         sfText_setString(lineText, statsLines[i]);
         sfText_setCharacterSize(lineText, sizes[i]);
         sfText_setFillColor(lineText, lineColors[i]);
         
-        if (i == 1) { // Score en gros avec ombre
+        if (i == 1 && gameMode != GAME_MODE_BOSS_TRAINING) { // Score en gros avec ombre (sauf en entraînement)
             sfText_setOutlineColor(lineText, sfBlack);
             sfText_setOutlineThickness(lineText, 2);
         }

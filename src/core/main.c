@@ -57,9 +57,6 @@ int main(void)
 
     sfRenderWindow_setFramerateLimit(window, FPS);
 
-    printf("=== Shoot'Em Up - Dragon Ball Cell Edition ===\n");
-    printf("Fenêtre créée avec succès !\n");
-    printf("Dimensions : %dx%d pixels\n\n", WINDOW_WIDTH, WINDOW_HEIGHT);
 
     // Créer le menu
     Menu* menu = menu_create();
@@ -71,6 +68,7 @@ int main(void)
     
     GameMode currentGameMode = GAME_MODE_CLASSIC;
     
+start_game:
     // Boucle du menu
     while (sfRenderWindow_isOpen(window) && !menu_is_playing(menu))
     {
@@ -82,10 +80,11 @@ int main(void)
             
             menu_handle_input(menu, event);
             
-            // Si l'utilisateur a choisi "Quitter"
+            // Si l'utilisateur a choisi "Quitter" depuis le menu principal
             if (event.type == sfEvtKeyPressed && 
                 event.key.code == sfKeyReturn && 
-                menu->selectedOption == 2) {
+                menu->state == MENU_STATE_MAIN &&
+                menu->selectedOption == 3) {
                 sfRenderWindow_close(window);
             }
         }
@@ -97,10 +96,14 @@ int main(void)
     }
     
     // Récupérer le mode choisi
+    // IMPORTANT: Toujours réinitialiser selectedBoss à chaque fois
+    int selectedBoss = 0;
     if (menu_is_playing(menu)) {
         currentGameMode = menu_get_game_mode(menu);
-        printf("🎮 Mode sélectionné : %s\n\n", 
-               currentGameMode == GAME_MODE_CLASSIC ? "CLASSIQUE" : "BOSS RUSH");
+        selectedBoss = 0;  // Réinitialiser explicitement
+        if (currentGameMode == GAME_MODE_BOSS_TRAINING) {
+            selectedBoss = menu_get_selected_boss(menu);
+        }
     }
     
     // Si la fenêtre est fermée, quitter
@@ -110,12 +113,6 @@ int main(void)
         return 0;
     }
 
-    printf("🎮 Contrôles :\n");
-    printf("  - Flèches directionnelles OU ZQSD : Déplacer le vaisseau\n");
-    printf("  - ESPACE : Tirer\n");
-    printf("  - M : Activer/Désactiver les sons\n");
-    printf("  - TAB : Pause\n");
-    printf("  - ESC : Quitter le jeu\n\n");
 
     // Créer le joueur au centre-bas de l'écran
     Player* player = player_create(
@@ -261,6 +258,7 @@ int main(void)
     int bossCount = 0;
     int bossesDefeated = 0;  // Nombre de boss battus (pour mode Boss Rush)
     int enemySpawnCooldown = 0;  // Cooldown entre les spawns d'ennemis
+    int powerupSpawnCooldown = 600;  // Spawn un bonus toutes les 10 secondes
 
     // Boucle principale du jeu
     while (sfRenderWindow_isOpen(window))
@@ -286,15 +284,86 @@ int main(void)
                     sfRenderWindow_close(window);
                 }
                 
+                if (event.key.code == sfKeyM && gameState == GAME_PAUSED) {
+                    // Nettoyer et retourner au menu principal
+                    if (audioManager) {
+                        audio_manager_stop_boss_music(audioManager);
+                    }
+                    
+                    // Nettoyer les ressources du jeu
+                    if (heartSprite) sfSprite_destroy(heartSprite);
+                    if (heartTexture) sfTexture_destroy(heartTexture);
+                    heartSprite = NULL;
+                    heartTexture = NULL;
+                    
+                    boss_destroy(boss);
+                    audio_manager_destroy(audioManager);
+                    powerup_manager_destroy(powerupManager);
+                    background_destroy(background);
+                    particle_manager_destroy(particleManager);
+                    hud_destroy(hud);
+                    enemy_manager_destroy(enemyManager);
+                    bullet_manager_destroy(bulletManager);
+                    player_destroy(player);
+                    
+                    // Réinitialiser complètement le menu au menu principal
+                    menu_set_state(menu, MENU_STATE_MAIN);
+                    goto start_game;
+                }
+                
                 if (event.key.code == sfKeyN && (gameState == GAME_PAUSED || gameState == GAME_OVER)) {
+                    // En mode entraînement boss, retour au menu principal
+                    if (currentGameMode == GAME_MODE_BOSS_TRAINING && gameState == GAME_OVER) {
+                        // Nettoyer et retourner au menu principal
+                        if (audioManager) {
+                            audio_manager_stop_boss_music(audioManager);
+                        }
+                        
+                        if (heartSprite) sfSprite_destroy(heartSprite);
+                        if (heartTexture) sfTexture_destroy(heartTexture);
+                        heartSprite = NULL;
+                        heartTexture = NULL;
+                        
+                        boss_destroy(boss);
+                        audio_manager_destroy(audioManager);
+                        powerup_manager_destroy(powerupManager);
+                        background_destroy(background);
+                        particle_manager_destroy(particleManager);
+                        hud_destroy(hud);
+                        enemy_manager_destroy(enemyManager);
+                        bullet_manager_destroy(bulletManager);
+                        player_destroy(player);
+                        
+                        // Forcer le retour au menu principal
+                        menu_set_state(menu, MENU_STATE_MAIN);
+                        goto start_game;
+                    }
+                    
+                    // Pour les autres modes, recommencer la partie
                     score = 0;
                     lives = INITIAL_LIVES;
                     gameState = GAME_PLAYING;
                     invincibilityTimer = 0;
                     gameTimeFrames = 0;
                     heartBonusSpawned = false;
+                    powerupSpawnCooldown = 600;
                     heartActive = false;
                     bossCount = 0;
+                    bossesDefeated = 0;
+                    enemySpawnCooldown = 0;
+                    
+                    // Réinitialiser le boss
+                    boss->active = false;
+                    boss->defeated = false;
+                    
+                    // Réajuster la vitesse selon le mode
+                    if (currentGameMode == GAME_MODE_BOSS) {
+                        player->speed = 3.0f;
+                        player->baseSpeed = 3.0f;
+                    } else {
+                        player->speed = 2.5f;
+                        player->baseSpeed = 2.5f;
+                    }
                     
                     player->x = WINDOW_WIDTH / 2 - 20;
                     player->y = WINDOW_HEIGHT - 100;
@@ -317,7 +386,33 @@ int main(void)
                         audio_manager_stop_boss_music(audioManager);
                     }
                     
-                    printf("\n🔄 Nouveau jeu !\n");
+                }
+                
+                // Touche M : Retour au menu principal depuis game over
+                if (event.key.code == sfKeyM && gameState == GAME_OVER) {
+                    // Nettoyer et retourner au menu principal
+                    if (audioManager) {
+                        audio_manager_stop_boss_music(audioManager);
+                    }
+                    
+                    if (heartSprite) sfSprite_destroy(heartSprite);
+                    if (heartTexture) sfTexture_destroy(heartTexture);
+                    heartSprite = NULL;
+                    heartTexture = NULL;
+                    
+                    boss_destroy(boss);
+                    audio_manager_destroy(audioManager);
+                    powerup_manager_destroy(powerupManager);
+                    background_destroy(background);
+                    particle_manager_destroy(particleManager);
+                    hud_destroy(hud);
+                    enemy_manager_destroy(enemyManager);
+                    bullet_manager_destroy(bulletManager);
+                    player_destroy(player);
+                    
+                    // Forcer le retour au menu principal
+                    menu_set_state(menu, MENU_STATE_MAIN);
+                    goto start_game;
                 }
                 
                 if (event.key.code == sfKeyM && audioManager) {
@@ -374,6 +469,12 @@ int main(void)
 
             // Mise à jour des power-ups
             powerup_manager_update(powerupManager, WINDOW_HEIGHT);
+            powerup_manager_update_timers(powerupManager);
+            
+            // Désactiver le shield si le powerup a expiré
+            if (player->hasShield && !powerup_manager_is_active(powerupManager, POWERUP_SHIELD)) {
+                player_set_shield(player, false);
+            }
 
             // Mise à jour du boss
             if (boss->active) {
@@ -423,31 +524,72 @@ int main(void)
                     }
                 }
             }
+            
+            // Faire spawner des bonus périodiquement en mode Classique
+            if (currentGameMode == GAME_MODE_CLASSIC) {
+                powerupSpawnCooldown--;
+                if (powerupSpawnCooldown <= 0) {
+                    // Spawn un bonus aléatoire sur le haut de l'écran
+                    float randomX = 50 + (rand() % (int)(WINDOW_WIDTH - 100));
+                    powerup_manager_spawn(powerupManager, randomX, -30);
+                    powerupSpawnCooldown = 600;  // 10 secondes
+                }
+            }
 
             // Apparition des boss
+            // En mode Entraînement Boss, le boss sélectionné apparaît immédiatement
+            if (currentGameMode == GAME_MODE_BOSS_TRAINING && !boss->active && !boss->defeated) {
+                // Configurer le boss selon la sélection
+                switch (selectedBoss) {
+                    case 1:
+                        boss->maxHealth = 60;
+                        break;
+                    case 2:
+                        boss->maxHealth = 100;
+                        break;
+                    case 3:
+                        boss->maxHealth = 120;
+                        break;
+                }
+                // 0 = Cell, 1 = Pain, 2 = Amiraux
+                BossType bossType;
+                if (selectedBoss == 2) {
+                    bossType = 1;  // Pain
+                } else if (selectedBoss == 3) {
+                    bossType = 2;  // Amiraux
+                } else {
+                    bossType = 0;  // Cell
+                }
+                boss_spawn(boss, WINDOW_WIDTH, bossType);
+                enemy_manager_clear_all(enemyManager);
+                bossCount = selectedBoss;
+                
+                if (audioManager) {
+                    audio_manager_play_boss_music(audioManager, bossType);
+                }
+            }
+            
             // En mode Boss Rush, le premier boss apparaît immédiatement
             if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 0 && !boss->active && !boss->defeated) {
                 boss->maxHealth = 60;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 0);  // 0 = BOSS_TYPE_CELL
                 enemy_manager_clear_all(enemyManager);
-                printf("⚠️ BOSS 1 APPARAÎT ! (1/4) ⚠️\n");
                 bossCount = 1;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 0);
                 }
             }
             
             // Mode Classique : boss apparaissent selon le score
             if (currentGameMode == GAME_MODE_CLASSIC && score >= 50 && score < 100 && !boss->active && !boss->defeated) {
                 boss->maxHealth = 60;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 0);  // 0 = BOSS_TYPE_CELL
                 enemy_manager_clear_all(enemyManager);
-                printf("⚠️ BOSS 1 APPARAÎT ! (50 points) ⚠️\n");
                 bossCount = 1;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 0);
                 }
             }
             
@@ -461,7 +603,6 @@ int main(void)
                 if (heartTexture) {
                     heartSprite = sfSprite_create();
                     sfSprite_setTexture(heartSprite, heartTexture, sfTrue);
-                    printf("💖 Coeur bonus apparaît !\n");
                 }
             }
             
@@ -469,55 +610,51 @@ int main(void)
             if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 1 && !boss->active && boss->defeated) {
                 boss->maxHealth = BOSS_MAX_HEALTH;
                 boss->defeated = false;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 1);  // 1 = BOSS_TYPE_PAIN
                 enemy_manager_clear_all(enemyManager);
-                printf("🔥 BOSS 2 APPARAÎT ! (2/4) 🔥\n");
                 bossCount = 2;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 1);
                 }
             }
             
             // Mode Classique : Boss 2 au score 100
             if (currentGameMode == GAME_MODE_CLASSIC && score >= 100 && score < 150 && !boss->active && boss->defeated) {
-                boss->maxHealth = BOSS_MAX_HEALTH;
+                boss->maxHealth = 100;
                 boss->defeated = false;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 1);  // 1 = BOSS_TYPE_PAIN
                 enemy_manager_clear_all(enemyManager);
-                printf("🔥 BOSS 2 APPARAÎT ! (100 points) 🔥\n");
                 bossCount = 2;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 1);
                 }
             }
             
-            // Mode Boss Rush : Boss 3 après avoir battu 2 boss
-            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 2 && !boss->active && boss->defeated) {
-                boss->maxHealth = BOSS_MAX_HEALTH + 50;
+            // Mode Classique : Boss 3 (Amiraux) au score 150
+            if (currentGameMode == GAME_MODE_CLASSIC && score >= 150 && !boss->active && boss->defeated) {
+                boss->maxHealth = 180;
                 boss->defeated = false;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 2);  // 2 = BOSS_TYPE_ADMIRALS
                 enemy_manager_clear_all(enemyManager);
-                printf("💀 BOSS 3 APPARAÎT ! (3/4) 💀\n");
                 bossCount = 3;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 2);
                 }
             }
             
-            // Mode Boss Rush : Boss Final après avoir battu 3 boss
-            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 3 && !boss->active && boss->defeated) {
-                boss->maxHealth = BOSS_MAX_HEALTH + 100;
+            // Mode Boss Rush : Boss Final après avoir battu 2 boss
+            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 2 && !boss->active && boss->defeated) {
+                boss->maxHealth = 200;  // PV augmentés pour le boss final
                 boss->defeated = false;
-                boss_spawn(boss, WINDOW_WIDTH);
+                boss_spawn(boss, WINDOW_WIDTH, 2);  // 2 = BOSS_TYPE_ADMIRALS (Les 3 Amiraux)
                 enemy_manager_clear_all(enemyManager);
-                printf("👹 BOSS FINAL APPARAÎT ! (4/4) 👹\n");
-                bossCount = 4;
+                bossCount = 3;
                 
                 if (audioManager) {
-                    audio_manager_play_boss_music(audioManager);
+                    audio_manager_play_boss_music(audioManager, 2);
                 }
             }
 
@@ -531,20 +668,22 @@ int main(void)
                             sfColor hitColor = {255, 255, 100, 255};
                             particle_manager_spawn_explosion(particleManager, bulletManager->bullets[i].x, bulletManager->bullets[i].y, hitColor);
                             
-                            // Vérifier si le boss vient d'être vaincu
-                            if (boss->defeated && boss->health <= 0) {
-                                printf("💥 BOSS VAINCU ! La voie est libre !\n");
+                            // Vérifier si le boss vient d'être vaincu (health <= 0)
+                            if (boss->health <= 0 && !boss->defeated) {
+                                boss->defeated = true;
+                                boss->active = false;
                                 
                                 // En mode Boss Rush, incrémenter le compteur
                                 if (currentGameMode == GAME_MODE_BOSS) {
                                     bossesDefeated++;
-                                    printf("✅ Boss %d battu ! (%d/4)\n", bossCount, bossesDefeated);
                                     
                                     // Victoire après avoir battu les 4 boss
                                     if (bossesDefeated >= 4) {
                                         gameState = GAME_OVER;
-                                        printf("\n🏆 VICTOIRE ! Tous les boss sont battus ! 🏆\n");
                                     }
+                                } else if (currentGameMode == GAME_MODE_BOSS_TRAINING) {
+                                    // Mode entraînement : retour au menu après victoire
+                                    gameState = GAME_OVER;
                                 } else {
                                     // En mode Classique, donner des points
                                     score += 20;
@@ -570,12 +709,11 @@ int main(void)
             if (currentGameMode == GAME_MODE_CLASSIC && invincibilityTimer <= 0) {
                 if (enemy_manager_check_player_collision(enemyManager, player->x, player->y, 40)) {
                     if (player->hasShield) {
-                        player->hasShield = false;
-                        printf("🛡️ Bouclier détruit !\n");
+                        player_set_shield(player, false);
+                        powerupManager->activePowerups[POWERUP_SHIELD] = 0;
                         invincibilityTimer = INVINCIBILITY_TIME / 2;
                     } else {
                         lives--;
-                        printf("🔥 Touché par un ennemi ! Vies restantes : %d\n", lives);
                         invincibilityTimer = INVINCIBILITY_TIME;
                         
                         if (audioManager) {
@@ -584,7 +722,6 @@ int main(void)
                         
                         if (lives <= 0) {
                             gameState = GAME_OVER;
-                            printf("\n💀 GAME OVER ! Score final : %d\n", score);
                             
                             if (audioManager) {
                                 audio_manager_stop_boss_music(audioManager);
@@ -598,12 +735,11 @@ int main(void)
             if (invincibilityTimer <= 0 && boss->active) {
                 if (boss_check_bullet_collision(boss, player->x, player->y, 40)) {
                     if (player->hasShield) {
-                        player->hasShield = false;
-                        printf("🛡️ Bouclier détruit par le boss !\n");
+                        player_set_shield(player, false);
+                        powerupManager->activePowerups[POWERUP_SHIELD] = 0;
                         invincibilityTimer = INVINCIBILITY_TIME / 2;
                     } else {
                         lives--;
-                        printf("🔥 Touché par le boss ! Vies restantes : %d\n", lives);
                         invincibilityTimer = INVINCIBILITY_TIME;
                         
                         if (audioManager) {
@@ -612,7 +748,6 @@ int main(void)
                         
                         if (lives <= 0) {
                             gameState = GAME_OVER;
-                            printf("\n💀 GAME OVER ! Score final : %d\n", score);
                             
                             if (audioManager) {
                                 audio_manager_stop_boss_music(audioManager);
@@ -625,13 +760,12 @@ int main(void)
             // Collision joueur/power-ups
             PowerUpType collectedType;
             if (powerup_manager_check_collision(powerupManager, player->x, player->y, 40, &collectedType)) {
-                printf("Power-up collecté : %d\n", collectedType);
                 
                 if (collectedType == 0) { // POWERUP_SPEED
                     player_upgrade_speed(player);
                 } else if (collectedType == 1) { // POWERUP_FIRE_RATE
                     player_upgrade_fire_rate(player);
-                    if (baseShootCooldown > 5) baseShootCooldown -= 2;
+                    if (baseShootCooldown > 7) baseShootCooldown -= 1;  // Réduit de 2 à 1, min de 5 à 7
                 } else if (collectedType == 3) { // POWERUP_SHIELD
                     player_set_shield(player, true);
                 }
@@ -653,7 +787,6 @@ int main(void)
                 if (distance < 32) {
                     lives++;
                     heartActive = false;
-                    printf("💖 Vie bonus collectée ! Vies : %d\n", lives);
                     
                     if (heartSprite) {
                         sfSprite_destroy(heartSprite);
@@ -708,9 +841,8 @@ int main(void)
             }
             
             hud_update(hud, score, lives);
-            hud_draw(hud, window, false, gameState == GAME_PAUSED);
+            hud_draw(hud, window, false, gameState == GAME_PAUSED, currentGameMode != GAME_MODE_BOSS_TRAINING);
             
-            int playTimeSeconds = gameTimeFrames / FPS;
             hud_draw_active_powerups(hud, window, powerupManager, player->speedLevel, 
                                     player->fireRateLevel, player->speed, shootCooldown, baseShootCooldown);
         }
@@ -718,9 +850,9 @@ int main(void)
         if (gameState == GAME_OVER) {
             int playTimeSeconds = gameTimeFrames / FPS;
             hud_update(hud, score, lives);
-            hud_draw(hud, window, true, false);
+            hud_draw(hud, window, true, false, currentGameMode != GAME_MODE_BOSS_TRAINING);
             hud_draw_game_over_screen(hud, window, score, playTimeSeconds, player->speedLevel,
-                                     player->fireRateLevel, player->speed, shootCooldown, baseShootCooldown);
+                                     player->fireRateLevel, player->speed, shootCooldown, baseShootCooldown, currentGameMode);
         }
         
         sfRenderWindow_display(window);
@@ -742,9 +874,5 @@ int main(void)
     sfRenderWindow_destroy(window);
 
     printf("\n=== Fin de partie ===\n");
-    printf("🎯 Score final : %d ennemis détruits\n", score);
-    printf("💖 Vies restantes : %d\n", lives);
-    printf("🏆 Boss vaincus : %d\n", bossCount);
-    printf("Fermeture du jeu. À bientôt !\n");
     return 0;
 }

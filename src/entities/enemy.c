@@ -48,7 +48,6 @@ EnemyManager* enemy_manager_create(float windowWidth)
         manager->enemies[i].maxHealth = 1;
     }
 
-    printf("Gestionnaire d'ennemis créé (max: %d)\n", MAX_ENEMIES);
     return manager;
 }
 
@@ -64,7 +63,6 @@ void enemy_manager_destroy(EnemyManager* manager)
             }
         }
         free(manager);
-        printf("Gestionnaire d'ennemis détruit\n");
     }
 }
 

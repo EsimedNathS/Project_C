@@ -13,23 +13,26 @@
 typedef enum {
     MENU_STATE_MAIN,      // Menu principal
     MENU_STATE_MODE,      // Sélection du mode
+    MENU_STATE_BOSS_SELECT, // Sélection d'un boss à affronter
     MENU_STATE_PLAYING    // En jeu
 } MenuState;
 
 // Mode de jeu
 typedef enum {
     GAME_MODE_CLASSIC,    // Mode classique
-    GAME_MODE_BOSS        // Mode boss rush
+    GAME_MODE_BOSS,       // Mode boss rush
+    GAME_MODE_BOSS_TRAINING // Mode entraînement boss
 } GameMode;
 
 // Structure du menu
 typedef struct {
     sfFont* font;
     sfText* titleText;
-    sfText* optionTexts[3];  // Options de menu
+    sfText* optionTexts[5];  // Plus d'options pour les boss
     int selectedOption;
     MenuState state;
     GameMode selectedMode;
+    int selectedBoss;  // Quel boss est sélectionné (1-4)
 } Menu;
 
 // Fonctions du menu
@@ -39,5 +42,7 @@ void menu_handle_input(Menu* menu, sfEvent event);
 void menu_draw(Menu* menu, sfRenderWindow* window);
 bool menu_is_playing(Menu* menu);
 GameMode menu_get_game_mode(Menu* menu);
+void menu_set_state(Menu* menu, MenuState state);
+int menu_get_selected_boss(Menu* menu);
 
 #endif // MENU_H

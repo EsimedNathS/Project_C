@@ -637,26 +637,21 @@ void boss_update(Boss* boss, float windowWidth, float windowHeight)
             // Pain utilise ses techniques: Shinra Tensei, Bansho Tenin, Missile Rain
             int painPatterns[] = {PATTERN_SHINRA_TENSEI, PATTERN_BANSHO_TENIN, PATTERN_MISSILE_RAIN};
             boss->currentPattern = painPatterns[rand() % 3];
-            const char* patternNames[] = {"SHINRA TENSEI", "BANSHO TENIN", "MISSILE RAIN"};
         } else if (boss->bossType == BOSS_TYPE_ADMIRALS) {
             // Patterns selon la phase de l'Amiral
             if (boss->currentPhase == PHASE_KIZARU) {
                 int kizaruPatterns[] = {PATTERN_LIGHT_BEAM, PATTERN_LIGHT_SPEED, PATTERN_YASAKANI};
                 boss->currentPattern = kizaruPatterns[rand() % 3];
-                const char* patternNames[] = {"LIGHT BEAM", "LIGHT SPEED", "YASAKANI MAGATAMA"};
             } else if (boss->currentPhase == PHASE_AOKIJI) {
                 int aokijiPatterns[] = {PATTERN_ICE_AGE, PATTERN_ICE_SABER, PATTERN_ICE_TIME};
                 boss->currentPattern = aokijiPatterns[rand() % 3];
-                const char* patternNames[] = {"ICE AGE", "ICE SABER", "ICE TIME"};
             } else if (boss->currentPhase == PHASE_AKAINU) {
                 int akainuPatterns[] = {PATTERN_METEOR_VOLCANO, PATTERN_LAVA_FIST, PATTERN_RYUSEI_KAZAN};
                 boss->currentPattern = akainuPatterns[rand() % 3];
-                const char* patternNames[] = {"METEOR VOLCANO", "LAVA FIST", "RYUSEI KAZAN"};
             }
         } else {
             // Cell utilise les patterns classiques
             boss->currentPattern = (boss->currentPattern + 1) % 4;
-            const char* patternNames[] = {"DROIT", "TRIPLE", "SPIRALE", "VAGUE"};
         }
     }
 
@@ -723,7 +718,6 @@ void boss_update(Boss* boss, float windowWidth, float windowHeight)
 
     // Gestion des transitions de phase pour les Amiraux (basé sur les seuils de santé)
     if (boss->bossType == BOSS_TYPE_ADMIRALS && !boss->phaseTransition) {
-        int maxHealth = boss->phaseHealth[0] + boss->phaseHealth[1] + boss->phaseHealth[2];
         int threshold1 = boss->phaseHealth[1] + boss->phaseHealth[2];  // 2/3 de la vie totale
         int threshold2 = boss->phaseHealth[2];  // 1/3 de la vie totale
         

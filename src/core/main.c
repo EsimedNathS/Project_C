@@ -75,8 +75,9 @@ start_game:
         sfEvent event;
         while (sfRenderWindow_pollEvent(window, &event))
         {
-            if (event.type == sfEvtClosed)
+            if (event.type == sfEvtClosed) {
                 sfRenderWindow_close(window);
+            }
             
             menu_handle_input(menu, event);
             
@@ -254,11 +255,12 @@ start_game:
     float heartX = 0, heartY = -50;
     bool heartActive = false;
     
-    // Compteur de boss pour le mode Boss Rush
+    // Compteur de boss pour le mode Boss Rush (conservé pour compatibilité future)
     int bossCount = 0;
+    (void)bossCount;  // Variable réservée pour évolution future
     int bossesDefeated = 0;  // Nombre de boss battus (pour mode Boss Rush)
     int enemySpawnCooldown = 0;  // Cooldown entre les spawns d'ennemis
-    int powerupSpawnCooldown = 600;  // Spawn un bonus toutes les 10 secondes
+    int powerupSpawnCooldown = 300;  // Spawn un bonus toutes les 5 secondes
 
     // Boucle principale du jeu
     while (sfRenderWindow_isOpen(window))
@@ -267,8 +269,13 @@ start_game:
         sfEvent event;
         while (sfRenderWindow_pollEvent(window, &event))
         {
-            if (event.type == sfEvtClosed)
+            if (event.type == sfEvtClosed) {
+                // Arrêter la musique avant de fermer
+                if (audioManager) {
+                    audio_manager_stop_boss_music(audioManager);
+                }
                 sfRenderWindow_close(window);
+            }
 
             if (event.type == sfEvtKeyPressed)
             {
@@ -346,7 +353,7 @@ start_game:
                     invincibilityTimer = 0;
                     gameTimeFrames = 0;
                     heartBonusSpawned = false;
-                    powerupSpawnCooldown = 600;
+                    powerupSpawnCooldown = 300;
                     heartActive = false;
                     bossCount = 0;
                     bossesDefeated = 0;
@@ -449,7 +456,12 @@ start_game:
 
             // Tir automatique avec cooldown
             if (sfKeyboard_isKeyPressed(sfKeySpace) && shootCooldown <= 0) {
-                bullet_manager_shoot(bulletManager, player->x + 17, player->y);
+                // Utiliser tir triple si le power-up est actif
+                if (powerupManager->activePowerups[POWERUP_TRIPLE_SHOT] > 0) {
+                    bullet_manager_shoot_triple(bulletManager, player->x + 17, player->y);
+                } else {
+                    bullet_manager_shoot(bulletManager, player->x + 17, player->y);
+                }
                 if (audioManager) {
                     audio_manager_play_shoot(audioManager);
                 }
@@ -499,7 +511,7 @@ start_game:
                         sfColor explosionColor = {255, 150, 50, 255};
                         particle_manager_spawn_explosion(particleManager, explosions[i].x, explosions[i].y, explosionColor);
                         
-                        if (rand() % 100 < 15) {
+                        if (rand() % 100 < 25) {  // 25% de chance de drop
                             powerup_manager_spawn(powerupManager, explosions[i].x, explosions[i].y);
                         }
                     }
@@ -522,17 +534,6 @@ start_game:
                     } else {
                         enemySpawnCooldown = 30;  // Encore plus rapide
                     }
-                }
-            }
-            
-            // Faire spawner des bonus périodiquement en mode Classique
-            if (currentGameMode == GAME_MODE_CLASSIC) {
-                powerupSpawnCooldown--;
-                if (powerupSpawnCooldown <= 0) {
-                    // Spawn un bonus aléatoire sur le haut de l'écran
-                    float randomX = 50 + (rand() % (int)(WINDOW_WIDTH - 100));
-                    powerup_manager_spawn(powerupManager, randomX, -30);
-                    powerupSpawnCooldown = 600;  // 10 secondes
                 }
             }
 
@@ -607,12 +608,13 @@ start_game:
             }
             
             // Mode Boss Rush : Boss 2 après avoir battu le boss 1
-            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 1 && !boss->active && boss->defeated) {
+            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 1 && !boss->active) {
                 boss->maxHealth = BOSS_MAX_HEALTH;
                 boss->defeated = false;
                 boss_spawn(boss, WINDOW_WIDTH, 1);  // 1 = BOSS_TYPE_PAIN
                 enemy_manager_clear_all(enemyManager);
                 bossCount = 2;
+                bossesDefeated++;  // Incrémenter pour éviter le respawn
                 
                 if (audioManager) {
                     audio_manager_play_boss_music(audioManager, 1);
@@ -620,7 +622,7 @@ start_game:
             }
             
             // Mode Classique : Boss 2 au score 100
-            if (currentGameMode == GAME_MODE_CLASSIC && score >= 100 && score < 150 && !boss->active && boss->defeated) {
+            if (currentGameMode == GAME_MODE_CLASSIC && score >= 100 && score < 150 && !boss->active && bossCount < 2) {
                 boss->maxHealth = 100;
                 boss->defeated = false;
                 boss_spawn(boss, WINDOW_WIDTH, 1);  // 1 = BOSS_TYPE_PAIN
@@ -632,9 +634,9 @@ start_game:
                 }
             }
             
-            // Mode Classique : Boss 3 (Amiraux) au score 150
-            if (currentGameMode == GAME_MODE_CLASSIC && score >= 150 && !boss->active && boss->defeated) {
-                boss->maxHealth = 180;
+            // Mode Classique : Boss 3 au score 150
+            if (currentGameMode == GAME_MODE_CLASSIC && score >= 150 && !boss->active && bossCount < 3) {
+                boss->maxHealth = 150;
                 boss->defeated = false;
                 boss_spawn(boss, WINDOW_WIDTH, 2);  // 2 = BOSS_TYPE_ADMIRALS
                 enemy_manager_clear_all(enemyManager);
@@ -646,12 +648,13 @@ start_game:
             }
             
             // Mode Boss Rush : Boss Final après avoir battu 2 boss
-            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 2 && !boss->active && boss->defeated) {
+            if (currentGameMode == GAME_MODE_BOSS && bossesDefeated == 2 && !boss->active) {
                 boss->maxHealth = 200;  // PV augmentés pour le boss final
                 boss->defeated = false;
                 boss_spawn(boss, WINDOW_WIDTH, 2);  // 2 = BOSS_TYPE_ADMIRALS (Les 3 Amiraux)
                 enemy_manager_clear_all(enemyManager);
                 bossCount = 3;
+                bossesDefeated++;  // Incrémenter pour éviter le respawn
                 
                 if (audioManager) {
                     audio_manager_play_boss_music(audioManager, 2);
@@ -684,10 +687,8 @@ start_game:
                                 } else if (currentGameMode == GAME_MODE_BOSS_TRAINING) {
                                     // Mode entraînement : retour au menu après victoire
                                     gameState = GAME_OVER;
-                                } else {
-                                    // En mode Classique, donner des points
-                                    score += 20;
                                 }
+                                // Les boss ne donnent plus de points
                                 
                                 if (audioManager) {
                                     audio_manager_stop_boss_music(audioManager);
@@ -765,7 +766,9 @@ start_game:
                     player_upgrade_speed(player);
                 } else if (collectedType == 1) { // POWERUP_FIRE_RATE
                     player_upgrade_fire_rate(player);
-                    if (baseShootCooldown > 7) baseShootCooldown -= 1;  // Réduit de 2 à 1, min de 5 à 7
+                    if (baseShootCooldown > 10) baseShootCooldown -= 0.3f;  // Réduit encore moins, min 10
+                } else if (collectedType == 2) { // POWERUP_TRIPLE_SHOT
+                    powerupManager->activePowerups[POWERUP_TRIPLE_SHOT] = POWERUP_DURATION;
                 } else if (collectedType == 3) { // POWERUP_SHIELD
                     player_set_shield(player, true);
                 }

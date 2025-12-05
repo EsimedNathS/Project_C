@@ -272,6 +272,7 @@ void hud_draw(HUD* hud, sfRenderWindow* window, bool gameOver, bool paused, bool
  */
 void hud_draw_active_powerups(HUD* hud, sfRenderWindow* window, PowerUpManager* powerupManager, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown)
 {
+    (void)shootCooldown;  // Paramètre non utilisé
     if (!hud || !window || !powerupManager) return;
 
     float startY = 70;
@@ -358,6 +359,7 @@ void hud_draw_active_powerups(HUD* hud, sfRenderWindow* window, PowerUpManager* 
  */
 void hud_draw_game_over_screen(HUD* hud, sfRenderWindow* window, int score, int playTimeSeconds, int speedLevel, int fireRateLevel, float currentSpeed, int shootCooldown, int baseShootCooldown, GameMode gameMode)
 {
+    (void)shootCooldown;  // Paramètre non utilisé
     if (!hud || !window) return;
 
     // Fond semi-transparent

@@ -30,6 +30,9 @@ static void play_sound_file(const char* filename)
         
         // Si on arrive ici, execlp a échoué
         exit(1);
+    } else if (pid > 0) {
+        // Nettoyer les processus zombies sans bloquer
+        waitpid(-1, NULL, WNOHANG);
     }
     // Processus parent : continuer le jeu normalement
 }

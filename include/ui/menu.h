@@ -33,6 +33,13 @@ typedef struct {
     MenuState state;
     GameMode selectedMode;
     int selectedBoss;  // Quel boss est sélectionné (1-4)
+    
+    // Animations et effets visuels
+    float animationTime;     // Temps pour les animations
+    float pulseScale[5];     // Échelle de pulsation pour chaque option
+    sfRectangleShape* background; // Fond dégradé
+    sfCircleShape* particles[50]; // Particules décoratives
+    int particleCount;
 } Menu;
 
 // Fonctions du menu

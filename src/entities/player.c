@@ -187,7 +187,7 @@ void player_upgrade_speed(Player* player)
     if (!player) return;
     
     player->speedLevel++;
-    player->speed = player->baseSpeed * (1.0f + (player->speedLevel - 1) * 0.15f);  // Réduit de 0.3 à 0.15
+    player->speed = player->baseSpeed * (1.0f + (player->speedLevel - 1) * 0.10f);  // +10% par niveau
 }
 
 /*

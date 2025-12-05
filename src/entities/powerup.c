@@ -9,14 +9,6 @@
 #include <time.h>
 #include <string.h>
 
-// Couleurs pour chaque type de power-up (non utilisé avec PNG)
-static const sfColor POWERUP_COLORS[] = {
-    {100, 255, 100, 255},  // SPEED - Vert
-    {255, 200, 100, 255},  // FIRE_RATE - Orange
-    {255, 100, 255, 255},  // TRIPLE_SHOT - Magenta
-    {100, 200, 255, 255}   // SHIELD - Bleu
-};
-
 // Chemins vers les icônes PNG
 static const char* POWERUP_ICONS[] = {
     "assets/icons/speed_powerup.png",

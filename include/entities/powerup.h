@@ -22,8 +22,8 @@ typedef enum {
 #define POWERUP_SIZE 32
 #define POWERUP_SPEED 2.0f
 #define MAX_POWERUPS 10
-#define POWERUP_SPAWN_CHANCE 15  // 15% de chance de spawn à la mort d'un ennemi
-#define POWERUP_DURATION 180     // 3 secondes à 60 FPS (réduit de 5s)
+#define POWERUP_SPAWN_CHANCE 50  // 50% de chance de spawn périodique
+#define POWERUP_DURATION 300     // 5 secondes à 60 FPS
 
 // Structure d'un power-up
 typedef struct {
